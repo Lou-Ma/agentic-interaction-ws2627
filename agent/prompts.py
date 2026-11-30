@@ -1,9 +1,7 @@
 import re
 from datetime import date
 
-# --- SYSTEM PROMPT ---
-
-
+# Definition of the system prompt
 def system_prompt() -> str:
     """Return the system prompt. It is built at run time, because it contains today's date."""
     return (
@@ -12,6 +10,8 @@ def system_prompt() -> str:
         "For questions about appointments, always use the tool get_calendar_day, "
         "once for every date the question is about. "
         "For weather, use get_weather; for travel by train, use get_train_connections. "
+        "To add an appointment to the calendar (e.g. to block time), use create_appointment. "
+        "After create_appointment, tell the user whether the appointment was created. "
         "If a question needs several kinds of information, call every tool that is needed. "
         "If a tool call fails, check the error and try again with corrected arguments. "
         "But if a date does not exist (e.g. 31 February), tell the user and do not "

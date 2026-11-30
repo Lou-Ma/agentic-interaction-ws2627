@@ -2,7 +2,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from .config import MODEL, ROOT
+from .config import CONDITION, MODEL, ROOT
 
 # --- LOGGING ---
 # Generate a random UUID, create the folder for the log files, and add a new log file to it.
@@ -17,11 +17,14 @@ def log(event, ok=True, tool=None, args=None, duration_ms=None, **extra):
     entry = {
         "ts": datetime.now(timezone.utc).isoformat(),
         "run_id": RUN_ID,
-        "event": event,  # user_task | model_error | tool_call | tool_result | final | error
+        # user_task | model_error | tool_call | tool_result | final | error
+        # preview only: approval_request | approval_granted | approval_denied
+        "event": event,
         "tool": tool,
         "args": args,
         "ok": ok,
         "model": MODEL,
+        "condition": CONDITION,
         "duration_ms": duration_ms,
         **extra,
     }

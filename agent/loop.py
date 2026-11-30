@@ -6,8 +6,16 @@ from openai import OpenAI
 
 from .config import MODEL, OPENAI_API_KEY, OPENAI_BASE_URL
 from .logger import log
+from .mode import Mode
 from .prompts import LANGUAGE_HINTS, detect_language, system_prompt
-from .tools import TOOL_FUNCTIONS, TOOLS
+from .tools import IRREVERSIBLE_TOOLS, TOOL_FUNCTIONS, TOOLS
+
+# If the user does not approve an irreversible action send this tool result to the model.
+NOT_APPROVED = {
+    "approved": False,
+    "error": "The user did not approve this action, so it was not executed. Do not try the same "
+             "action again; tell the user that it was not done.",
+}
 
 # --- LIMITS & ERRORS ---
 # Every step is exactly one model call (also a failed one).
@@ -19,8 +27,7 @@ MAX_WAIT_S = 30
 FATAL_ERRORS = (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)
 
 # --- MODEL CLIENT ---
-# Setting max_retries=0, so that the agent doesn't retry silently. Retries should only occur
-# in the loop, so that every attempt is counted as a step and is visible in the log.
+# Setting max_retries=0, so that the agent doesn't retry silently and the retries only occur in the loop.
 # Setting timeout=60, so that the agent only waits for 60 seconds for an answer of the model server.
 client = OpenAI(
     base_url=OPENAI_BASE_URL,
@@ -120,13 +127,17 @@ def call_model(messages: list, step: int, language_hint: str | None = None):
 
 
 # Execute one requested tool call
-def execute_tool(tc, step: int) -> dict:
+def execute_tool(tc, step: int, mode: Mode) -> dict:
     """Execute one tool call requested by the model and return its result as a dict.
 
     The returned dict is sent back to the model as the tool's result (role "tool"). This function
     never raises: if something goes wrong, the result is {"error": "..."} instead. The model reads
     this error in the next step and can react to it, e.g. retry with a corrected date or tell the
     user that the data is unavailable. So a failing tool call never ends the run.
+
+    Irreversible tools (IRREVERSIBLE_TOOLS) first go through mode.approve(). If the action is not
+    approved, the model receives NOT_APPROVED as the result and keeps planning. After an executed
+    irreversible action, mode.report() is called.
 
     Note: a day or place without data (HTTP 404) is not an error, but a result with found=false.
     """
@@ -148,6 +159,13 @@ def execute_tool(tc, step: int) -> dict:
 
     log("tool_call", tool=name, args=args, step=step)
 
+    # Irreversible actions need the approval of the condition (preview: ask the user; direct: always yes).
+    irreversible = name in IRREVERSIBLE_TOOLS
+    if irreversible and not mode.approve(name, args, step):
+        log("tool_result", ok=False, tool=name, args=args, step=step, result=NOT_APPROVED,
+            error="Not approved by the user")
+        return NOT_APPROVED
+
     # Execute the corresponding function and measure the duration.
     start = time.perf_counter()
     try:
@@ -161,12 +179,18 @@ def execute_tool(tc, step: int) -> dict:
     # Log the process.
     log("tool_result", ok=ok, tool=name, args=args, duration_ms=duration, step=step,
         result=result, error=error)
+    if irreversible:
+        mode.report(name, args, result, ok)
     return result
 
 
 # Link the user's query, the language model, the calendar function and the response.
-def run(task: str) -> str:
-    """Let the model work step by step until it answers by itself or MAX_STEPS is reached."""
+def run(task: str, mode: Mode) -> str:
+    """Let the model work step by step until it answers by itself or MAX_STEPS is reached.
+
+    `mode` is the study condition (see mode.py). It only decides how the plan is shown and how
+    irreversible actions are approved; the messages sent to the model are the same in both conditions.
+    """
     # Detect the language of the question and choose the fixed sentence for it.
     language = detect_language(task)
     language_hint = LANGUAGE_HINTS.get(language)
@@ -204,9 +228,10 @@ def run(task: str) -> str:
             ],
         })
 
-        # Process the requested tools one by one.
+        # Show the plan of this step (preview only), then process the requested tools one by one.
+        mode.show_plan(msg.tool_calls, step)
         for tc in msg.tool_calls:
-            result = execute_tool(tc, step)
+            result = execute_tool(tc, step, mode)
 
             # Return the tool result to the model.
             messages.append({

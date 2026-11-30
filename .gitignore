@@ -1,6 +1,7 @@
 .env
 .venv/
 logs/
+var/
 __pycache__/
 *.pyc
 .DS_Store

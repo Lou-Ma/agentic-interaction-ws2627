@@ -6,10 +6,10 @@ from datetime import datetime
 
 from .config import DATA_BASE_URL
 
-# --- MOCK DATA (read only) ---
-# Everything that reads from the data service at DATA_BASE_URL, and the checks of its inputs.
-
-
+# Dates and cities are checked before they are put into a URL with:
+#   check_date  checks the format YYYY-MM-DD and whether the date exists (used by all tools)
+#   city_slug   turns a city name into the short form of the data, e.g. 'München' -> 'muenchen'
+# so that a wrong value from the model cannot change the request path.
 def check_date(value: str) -> None:
     """Raise a ValueError if the date does not match the pattern YYYY-MM-DD or does not exist (e.g. 2026-02-31)."""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
@@ -36,7 +36,7 @@ def city_slug(city: str) -> str:
         raise ValueError(f"Invalid city '{city}', expected a city name like 'ulm' or 'muenchen'")
     return slug
 
-
+# Get the mock data (calendar, weather, train connections) from DATA_BASE_URL.
 def fetch_data(path: str):
     """Download one JSON file from the data service.
 

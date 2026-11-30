@@ -1,9 +1,10 @@
 import sys
 
 # Importing config first checks the configuration (.env) and stops with exit code 1 if it is incomplete.
-from .config import describe_exit
+from .config import AUTO_APPROVE, CONDITION, describe_exit
 from .logger import log
 from .loop import AgentError, run
+from .mode import create_mode
 
 
 # Define how the program starts from the command line.
@@ -11,6 +12,9 @@ def main() -> int:
     # Make sure to always print in UTF-8, because the Windows console would otherwise fail on characters like ' '.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    # Read answers (approval in preview) as UTF-8; 'utf-8-sig' drops the BOM that Windows PowerShell adds to piped input.
+    if sys.stdin:
+        sys.stdin.reconfigure(encoding="utf-8-sig", errors="replace")
 
     # Check whether a question has been provided.
     if len(sys.argv) < 2:
@@ -26,7 +30,7 @@ def main() -> int:
 
     # Run the process and catch the errors.
     try:
-        print(run(task))
+        print(run(task, create_mode(CONDITION, AUTO_APPROVE)))
         return 0
     except AgentError as e:
         log("error", ok=False, error=str(e), reason=e.reason, steps=e.steps)

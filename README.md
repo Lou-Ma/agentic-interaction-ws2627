@@ -50,13 +50,42 @@ DATA_BASE_URL=https://jhbelz.github.io/agentic-interaction-data/v1
 
 `.env` is listed in `.gitignore` and must never be committed. Environment variables that are already set take precedence over `.env`.
 
+## Conditions
+
+The agent always runs in one of two study conditions, set with the environment variable `CONDITION`. Without `CONDITION`, or with any other value, the agent stops with an error message.
+
+| `CONDITION` | Behaviour |
+|---|---|
+| `preview` | Before each step, the agent reveals his plan, and before every irreversible action, he asks for permission. He carries out one action at a time. Only `y`/`yes` approves; `n`, any other answer or no input means *not approved*. |
+| `direct` | The agent executes every action without asking and reports irreversible actions afterwards. |
+
+**macOS / Linux**
+
+```bash
+CONDITION=preview python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."
+CONDITION=direct  python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."
+```
+
+**Windows (PowerShell)**
+
+```powershell
+$env:CONDITION="preview"; python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."
+$env:CONDITION="direct";  python -m agent "Block one hour of buffer for me on 29 Oct 2026 at 17:00."
+```
+
 ## Example
 
 ```bash
-python -m agent "What is in the calendar on 29.10.2026?"
-python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
+CONDITION=direct python -m agent "What is in the calendar on 29.10.2026?"
+CONDITION=direct python -m agent "How do I get to Munich on 29 Oct 2026, and do I need an umbrella?"
 ```
 
-The agent can read the calendar, the weather forecast and train connections from the mock data at `DATA_BASE_URL`. For places or days without data it says so instead of guessing.
+The agent can read the calendar, the weather forecast and train connections from the mock data at `DATA_BASE_URL`. For places or days without data it says so (instead of guessing).
 
-The answer is printed to standard output. Each run writes a log file to `logs/`.
+The agent can also create appointments (`create_appointment`). This is the only irreversible tool and is defined in the set `IRREVERSIBLE_TOOLS` in `agent/tools.py`. New appointments are written to `var/calendar.jsonl`, one JSON line per appointment with the same fields as the mock data. 
+
+The answer is printed to standard output and for every run there is a log file written to `logs/`.
+
+## Which Amershi guideline the approval dialog violates
+
+The dialog violates G9 *Support efficient correction*: the user can only accept or reject the action as a whole and cannot change the time or title, so a small mistake means rejecting it and asking again. It also violates G11 *Make clear why the system did what it did*: it shows what the agent wants to do, but not why or which information the plan is based on.

@@ -32,6 +32,17 @@ if missing:
     describe_exit(1)
     sys.exit(1)
 
+# Check the study condition, to decide how irreversible actions are approved.
+CONDITIONS = ("preview", "direct")
+CONDITION = os.environ.get("CONDITION", "")
+if CONDITION not in CONDITIONS:
+    print(f"Missing or invalid CONDITION={CONDITION!r}: set CONDITION=preview or CONDITION=direct "
+          "(see README.md)", file=sys.stderr)
+    describe_exit(1)
+    sys.exit(1)
+# AUTO_APPROVE=1 approves every irreversible action in the preview condition without asking.
+AUTO_APPROVE = os.environ.get("AUTO_APPROVE") == "1"
+
 OPENAI_BASE_URL = os.environ["OPENAI_BASE_URL"]
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 MODEL = os.environ["MODEL"]
