@@ -86,6 +86,30 @@ The agent can also create appointments (`create_appointment`). This is the only 
 
 The answer is printed to standard output and for every run there is a log file written to `logs/`.
 
+## Context trigger
+
+With `--trigger` the agent gets no task. It reads the time, quiet hours and signals from `context.json` once, and acts only if there is a signal and it is not within quiet hours. Otherwise it does nothing and says why. The environment variable `NOW` replaces the time from the context.
+
+**macOS / Linux**
+
+```bash
+# outside quiet hours
+NOW=2026-10-29T07:20 CONDITION=direct python -m agent --trigger
+# inside quiet hours: does nothing and says why
+NOW=2026-10-29T23:10 CONDITION=direct python -m agent --trigger
+```
+
+**Windows (PowerShell)**
+
+```powershell
+# outside quiet hours
+$env:CONDITION="direct"; $env:NOW="2026-10-29T07:20"; python -m agent --trigger
+# inside quiet hours: does nothing and says why
+$env:CONDITION="direct"; $env:NOW="2026-10-29T23:10"; python -m agent --trigger
+```
+
+In the log, every entry has the field `origin` (`request` or `trigger`) and, for a triggered run, the `signal` that triggered it.
+
 ## Which Amershi guideline the approval dialog violates
 
 The dialog violates G9 *Support efficient correction*: the user can only accept or reject the action as a whole and cannot change the time or title, so a small mistake means rejecting it and asking again. It also violates G11 *Make clear why the system did what it did*: it shows what the agent wants to do, but not why or which information the plan is based on.

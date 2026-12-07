@@ -42,6 +42,8 @@ if CONDITION not in CONDITIONS:
     sys.exit(1)
 # AUTO_APPROVE=1 approves every irreversible action in the preview condition without asking.
 AUTO_APPROVE = os.environ.get("AUTO_APPROVE") == "1"
+# NOW=YYYY-MM-DDTHH:MM replaces the time from the context (only used with --trigger).
+NOW = os.environ.get("NOW", "").strip()
 
 OPENAI_BASE_URL = os.environ["OPENAI_BASE_URL"]
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]

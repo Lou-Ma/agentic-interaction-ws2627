@@ -12,13 +12,24 @@ LOG_DIR.mkdir(exist_ok=True)
 LOG_FILE = LOG_DIR / f"{datetime.now().strftime('%Y-%m-%d_%H-%M')}_{RUN_ID}.jsonl"
 
 
+# Who started this run: "request" (user) or "trigger" (together with the signal).
+ORIGIN = {"origin": "request", "signal": None}
+
+
+def set_origin(origin, signal=None):
+    """Set the origin for all following log entries of this run."""
+    ORIGIN.update(origin=origin, signal=signal)
+
+
 def log(event, ok=True, tool=None, args=None, duration_ms=None, **extra):
     """Write an entry and add it to the respective log file."""
     entry = {
         "ts": datetime.now(timezone.utc).isoformat(),
         "run_id": RUN_ID,
         # user_task | model_error | tool_call | tool_result | final | error
+        # --trigger only: trigger_skipped | trigger_fired
         # preview only: approval_request | approval_granted | approval_denied
+        **ORIGIN,
         "event": event,
         "tool": tool,
         "args": args,

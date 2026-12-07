@@ -127,7 +127,7 @@ def call_model(messages: list, step: int, language_hint: str | None = None):
 
 
 # Execute one requested tool call
-def execute_tool(tc, step: int, mode: Mode) -> dict:
+def execute_tool(tc, step: int, mode: Mode, guard=None, results=()) -> dict:
     """Execute one tool call requested by the model and return its result as a dict.
 
     The returned dict is sent back to the model as the tool's result (role "tool"). This function
@@ -161,6 +161,18 @@ def execute_tool(tc, step: int, mode: Mode) -> dict:
 
     # Irreversible actions need the approval of the condition (preview: ask the user; direct: always yes).
     irreversible = name in IRREVERSIBLE_TOOLS
+    # A triggered run may have an extra check in code (guard): None = fine, otherwise the reason.
+    problem = None
+    if irreversible and guard:
+        try:
+            problem = guard(args, results)
+        except Exception as e:  # e.g. an invalid date from the model: do not create anything
+            problem = f"{type(e).__name__}: {e}"
+    if problem:
+        result = {"error": f"Not created: {problem} Do not try again unless you find a feasible solution; "
+                           "otherwise tell the user why there is none."}
+        log("tool_result", ok=False, tool=name, args=args, step=step, result=result, error=problem)
+        return result
     if irreversible and not mode.approve(name, args, step):
         log("tool_result", ok=False, tool=name, args=args, step=step, result=NOT_APPROVED,
             error="Not approved by the user")
@@ -185,7 +197,7 @@ def execute_tool(tc, step: int, mode: Mode) -> dict:
 
 
 # Link the user's query, the language model, the calendar function and the response.
-def run(task: str, mode: Mode) -> str:
+def run(task: str, mode: Mode, today: str | None = None, guard=None) -> str:
     """Let the model work step by step until it answers by itself or MAX_STEPS is reached.
 
     `mode` is the study condition (see mode.py). It only decides how the plan is shown and how
@@ -199,9 +211,11 @@ def run(task: str, mode: Mode) -> str:
     # Create the message for the language model.
     # The system section defines the behaviour and rules of the assistant, whilst user contains the specific question.
     messages = [
-        {"role": "system", "content": system_prompt()},
+        {"role": "system", "content": system_prompt(today)},
         {"role": "user", "content": task},
     ]
+
+    results = []  # all tool results so far, for the guard
 
     # Start a loop for multiple tool calls (max. MAX_STEPS).
     for step in range(1, MAX_STEPS + 1):
@@ -231,7 +245,8 @@ def run(task: str, mode: Mode) -> str:
         # Show the plan of this step (preview only), then process the requested tools one by one.
         mode.show_plan(msg.tool_calls, step)
         for tc in msg.tool_calls:
-            result = execute_tool(tc, step, mode)
+            result = execute_tool(tc, step, mode, guard, results)
+            results.append(result)
 
             # Return the tool result to the model.
             messages.append({

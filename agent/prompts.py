@@ -2,10 +2,10 @@ import re
 from datetime import date
 
 # Definition of the system prompt
-def system_prompt() -> str:
+def system_prompt(today: str | None = None) -> str:
     """Return the system prompt. It is built at run time, because it contains today's date."""
     return (
-        f"You are a day and travel planner assistant. Today is {date.today().isoformat()}. "
+        f"You are a day and travel planner assistant. Today is {today or date.today().isoformat()}. "
         "The user lives in Ulm. "
         "For questions about appointments, always use the tool get_calendar_day, "
         "once for every date the question is about. "
