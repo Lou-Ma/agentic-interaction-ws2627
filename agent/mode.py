@@ -98,7 +98,9 @@ class DirectMode(Mode):
     name = "direct"
 
     def report(self, name: str, args: dict, result: dict, ok: bool) -> None:
-        if ok:
+        if ok and result.get("already_exists"):
+            say(f"Not done: {describe_call(name, args)} (it already exists).")
+        elif ok:
             say(f"Done: {describe_call(name, args)}.")
         else:
             say(f"Failed: {describe_call(name, args)} ({result.get('error')}).")

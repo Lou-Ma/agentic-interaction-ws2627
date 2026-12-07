@@ -1,7 +1,7 @@
 import re
 import uuid
 
-from .calendarData import append_appointment
+from .calendarData import append_appointment, find_appointment
 from .mockData import check_date, city_slug, fetch_data
 
 # --- IRREVERSIBLE TOOLS ---
@@ -182,6 +182,12 @@ def create_appointment(date: str, start: str, end: str, title: str, location: st
         raise ValueError(f"The end time {end} must be after the start time {start}.")
     if not title.strip():
         raise ValueError("The title must not be empty.")
+    # Do not save the same appointment twice (same date, start, end and title).
+    existing = find_appointment(date, start, end, title)
+    if existing:
+        return {"created": False, "already_exists": True, "appointment": existing,
+                "note": "This appointment is already in the calendar, so it was not created again. "
+                        "Tell the user that it already exists."}
     appointment = {
         "id": f"local-{uuid.uuid4().hex[:8]}",
         "date": date,
