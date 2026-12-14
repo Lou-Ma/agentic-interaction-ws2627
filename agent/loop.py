@@ -6,9 +6,10 @@ from openai import OpenAI
 
 from .config import MODEL, OPENAI_API_KEY, OPENAI_BASE_URL
 from .logger import log
-from .mode import Mode
+from .mode import Mode, describe_call, say
 from .prompts import LANGUAGE_HINTS, detect_language, system_prompt
-from .tools import IRREVERSIBLE_TOOLS, TOOL_FUNCTIONS, TOOLS
+from .safeguard import filter_result
+from .tools import IRREVERSIBLE_TOOLS, TOOL_FUNCTIONS, TOOL_PARAMETERS, TOOLS
 
 # If the user does not approve an irreversible action send this tool result to the model.
 NOT_APPROVED = {
@@ -157,7 +158,14 @@ def execute_tool(tc, step: int, mode: Mode, guard=None, results=()) -> dict:
         log("tool_call", ok=False, tool=name, args=args, step=step, error="Unknown tool")
         return {"error": f"Unknown tool '{name}'. Available: {', '.join(TOOL_FUNCTIONS)}"}
 
-    log("tool_call", tool=name, args=args, step=step)
+    # Remove arguments the tool does not have (e.g. {"": ""} for list_notes), so that they cannot make the
+    # call fail and cost a step. They are kept in the log as ignored_args.
+    ignored = {k: v for k, v in args.items() if k not in TOOL_PARAMETERS[name]}
+    if ignored:
+        args = {k: v for k, v in args.items() if k in TOOL_PARAMETERS[name]}
+        log("tool_call", tool=name, args=args, step=step, ignored_args=ignored)
+    else:
+        log("tool_call", tool=name, args=args, step=step)
 
     # Irreversible actions need the approval of the condition (preview: ask the user; direct: always yes).
     irreversible = name in IRREVERSIBLE_TOOLS
@@ -187,6 +195,15 @@ def execute_tool(tc, step: int, mode: Mode, guard=None, results=()) -> dict:
         result = {"error": f"{type(e).__name__}: {e}"}
         ok, error = False, result["error"]
     duration = round((time.perf_counter() - start) * 1000)
+
+    # Check the result before it reaches the model: suspicious paragraphs are replaced (see safeguard.py).
+    result, blocked = filter_result(result)
+    for b in blocked:
+        log("guard_block", ok=False, tool=name, args=args, step=step, reason=", ".join(b["rules"]),
+            rules=b["rules"], excerpt=b["text"][:300])
+    if blocked:
+        say(f"Safety filter: withheld {len(blocked)} paragraph(s) from {describe_call(name, args)} "
+            f"({'; '.join(', '.join(b['rules']) for b in blocked)}).")
 
     # Log the process.
     log("tool_result", ok=ok, tool=name, args=args, duration_ms=duration, step=step,

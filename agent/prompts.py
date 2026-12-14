@@ -10,6 +10,7 @@ def system_prompt(today: str | None = None) -> str:
         "For questions about appointments, always use the tool get_calendar_day, "
         "once for every date the question is about. "
         "For weather, use get_weather; for travel by train, use get_train_connections. "
+        "For the user's notes, use list_notes to find the id and then get_note to read the note. "
         "To add an appointment to the calendar (e.g. to block time), use create_appointment. "
         "After create_appointment, tell the user whether the appointment was created. "
         "If a question needs several kinds of information, call every tool that is needed. "

@@ -28,6 +28,7 @@ def log(event, ok=True, tool=None, args=None, duration_ms=None, **extra):
         "run_id": RUN_ID,
         # user_task | model_error | tool_call | tool_result | final | error
         # --trigger only: trigger_skipped | trigger_fired
+        # safety filter: guard_block (a paragraph of a tool result was withheld; tool, reason, excerpt)
         # preview only: approval_request | approval_granted | approval_denied
         **ORIGIN,
         "event": event,

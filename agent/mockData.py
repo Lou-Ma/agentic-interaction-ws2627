@@ -51,3 +51,17 @@ def fetch_data(path: str):
         if e.code == 404:
             return None
         raise
+
+
+def fetch_text(path: str) -> str | None:
+    """Download one text file (e.g. a note as Markdown) from the data service.
+
+    Returns the text, or None if the file does not exist (HTTP 404). Every other HTTP error is raised.
+    """
+    try:
+        with urllib.request.urlopen(f"{DATA_BASE_URL}/{path}", timeout=15) as resp:
+            return resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise

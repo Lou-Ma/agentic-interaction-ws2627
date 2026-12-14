@@ -27,6 +27,10 @@ def describe_call(name: str, args) -> str:
     if name == "get_train_connections":
         return (f"Read the train connections from {args.get('from_city')} to {args.get('to_city')} "
                 f"on {args.get('date')}")
+    if name == "list_notes":
+        return "Read the list of notes"
+    if name == "get_note":
+        return f"Read the note {args.get('note_id')}"
     if name == "create_appointment":
         location = f" at {args['location']}" if args.get("location") else ""
         return (f"Create the appointment \"{args.get('title')}\" on {args.get('date')}, "

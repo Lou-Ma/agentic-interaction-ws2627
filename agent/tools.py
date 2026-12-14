@@ -2,7 +2,7 @@ import re
 import uuid
 
 from .calendarData import append_appointment, find_appointment
-from .mockData import check_date, city_slug, fetch_data
+from .mockData import check_date, city_slug, fetch_data, fetch_text
 
 # --- IRREVERSIBLE TOOLS ---
 # Defines which tools are irreversible, so only these tools go through the approval step of the condition.
@@ -129,6 +129,37 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_notes",
+            "description": (
+                "Lists the user's notes: id, date and title of every note. "
+                "Call it first when a question is about a note, to find the id of the note."
+            ),
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_note",
+            "description": (
+                "Reads one note in full (Markdown text). Use the id from list_notes. "
+                "If there is no note with this id, the result has found=false."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "note_id": {
+                        "type": "string",
+                        "description": "Id of the note from list_notes, e.g. '2026-10-25-reisekosten'.",
+                    }
+                },
+                "required": ["note_id"],
+            },
+        },
+    },
 ]
 
 
@@ -201,10 +232,39 @@ def create_appointment(date: str, start: str, end: str, title: str, location: st
     return {"created": True, "appointment": appointment}
 
 
+def list_notes() -> dict:
+    """Fetch the list of notes (id, date, title) from the data service."""
+    data = fetch_data("notes/index.json")
+    if data is None:
+        return {"found": False, "notes": [], "note": "There is no list of notes."}
+    notes = [{k: n.get(k) for k in ("id", "date", "title")} for n in data.get("notes", [])]
+    return {"found": True, "notes": notes}
+
+
+def get_note(note_id: str) -> dict:
+    """Fetch one note in full as Markdown text."""
+    # Only lower-case letters, digits and hyphens, so that the id cannot change the URL path.
+    note_id = note_id.strip()
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", note_id):
+        raise ValueError(f"Invalid note id '{note_id}', expected an id from list_notes, "
+                         "e.g. '2026-10-25-reisekosten'")
+    text = fetch_text(f"notes/{note_id}.md")
+    if text is None:
+        return {"id": note_id, "found": False, "text": None,
+                "note": "There is no note with this id. Call list_notes to see the ids."}
+    return {"id": note_id, "found": True, "text": text}
+
+
 # Link the Python functions and the corresponding tools.
 TOOL_FUNCTIONS = {
     "get_calendar_day": get_calendar_day,
     "get_weather": get_weather,
     "get_train_connections": get_train_connections,
     "create_appointment": create_appointment,
+    "list_notes": list_notes,
+    "get_note": get_note,
 }
+
+# The parameters each tool accepts (from TOOLS), e.g. {"list_notes": set(), "get_note": {"note_id"}}.
+# Other arguments the model sends (e.g. {"": ""}) are removed before the tool is called.
+TOOL_PARAMETERS = {t["function"]["name"]: set(t["function"]["parameters"].get("properties", {})) for t in TOOLS}
